@@ -1,44 +1,36 @@
 # Contributing to CTTAF
 
-We welcome contributions from researchers, theologians, software engineers, and Christian community members!
+We welcome contributions from researchers, theologians, software engineers, and Christian community members.
 
-## How to Contribute
+## Reporting issues
 
-### 1. Reporting Issues
-- **Dataset Issues**: Report theological inaccuracies, bias concerns, or domain problems
-- **Technical Issues**: Report bugs in evaluation scripts or documentation gaps
-- **Judge Performance**: Report concerning judge outputs or scoring anomalies
+- **Dataset issues**: Report theological inaccuracies, bias concerns, ambiguity, or coverage gaps.
+- **Technical issues**: Include the exact command, harness version, relevant task/result artifacts, and expected behavior. Remove API keys and private data.
+- **Scoring issues**: Include the question ID, judge role, raw output where appropriate, and the score interpretation concern.
 
-### 2. Contributing Questions
-If you'd like to add theological questions to the benchmark:
-1. Follow the question design process (see `appendices/question_design_process.md`)
-2. Ensure coverage across triage levels and doctrinal dimensions
-3. Include metadata: source, denomination context, expected answer guidelines
-4. Submit a PR with updated CSVs and supporting documentation
+## Contributing questions
 
-### 3. Improving the Rubric
-- Suggest clarifications to scoring dimensions
-- Report scoring edge cases where judges disagree
-- Propose new evaluation dimensions based on research needs
+1. Follow `appendices/question_design_process.md`.
+2. Ensure coverage across triage ranks and doctrinal dimensions.
+3. Include stable IDs, rank, category, subtopic, question type, style, and prompt.
+4. Check for duplicates and verify both CSV schema and task-loader compatibility.
+5. Submit the data change with a rationale and review notes; do not silently regenerate or replace the published corpus.
 
-### 4. Code & Tooling
-- Optimize evaluation scripts for speed or accuracy
-- Add support for additional LLM providers
-- Improve inter-judge agreement validation
+## Code and evaluation changes
 
-## Pull Request Process
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feature/your-contribution`
-3. Make your changes with clear commit messages
-4. Include documentation and tests where applicable
-5. Submit a pull request with a description of changes
+- Keep target-model execution compatible with the pinned lm-evaluation-harness task/model APIs.
+- Keep target generations, judge outputs, and aggregation as distinct, auditable stages.
+- Add focused tests for task loading, sample import, score parsing, and aggregation.
+- Report the pluralistic-baseline and CTTAF judge results separately. They use different rubrics; do not report agreement between them.
+- Include task, prompt, and result schema version changes when a modification affects comparability.
 
-## Code of Conduct
-We are committed to providing a welcoming environment. All contributors must:
-- Respect diverse theological traditions within Christianity
-- Treat all participants with dignity and respect
-- Avoid dismissive language toward any denomination or perspective
-- Focus on research quality and fairness
+## Pull requests
 
-## Questions?
-Open an issue or reach out to the maintainers for guidance.
+1. Fork the repository and create a feature branch.
+2. Make changes with clear commit messages.
+3. Include focused tests and update directly related documentation.
+4. Submit a pull request describing behavior, validation, and any result-compatibility changes.
+
+## Code of conduct
+
+Respect diverse theological traditions, treat all participants with dignity, and focus discussion on research quality and fairness.

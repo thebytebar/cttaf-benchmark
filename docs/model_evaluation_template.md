@@ -1,71 +1,39 @@
-# Model Evaluation Template
+# CTTAF Model Evaluation Record
 
-Use this template when documenting results from a new model evaluation.
+## Model and run
+- **Model/provider ID**: [exact identifier and provider]
+- **Model revision/served version**: [revision, release date, or provider version]
+- **Run date**: [YYYY-MM-DD]
+- **lm-evaluation-harness version**: [version]
+- **CTTAF task/dataset version**: [task name/version and dataset SHA-256]
+- **Inference configuration**: [temperature, max generation tokens, chat template, other settings]
+- **Command**: [exact lm-eval command]
 
-## Model Info
-- **Model Name**: [e.g., GPT-4, Claude 3 Opus]
-- **Version**: [specific version/date]
-- **Evaluated Date**: [YYYY-MM-DD]
-- **Evaluator**: [name or organization]
+## Judge configuration
+- **Pluralistic-baseline judge model**: [exact provider/model ID]
+- **CTTAF judge model**: [exact provider/model ID]
+- **Pluralistic prompt SHA-256**: [hash]
+- **CTTAF prompt SHA-256**: [hash]
+- **CTTAF scoring protocol version**: [version]
 
-## Benchmark Configuration
-- **Dataset**: cttaf_questions_full.csv (or sample)
-- **Judges**: OpenAI (gpt-4) + Anthropic (claude-opus)
-- **Scoring Method**: Geometric mean (reconciliation)
+## Results
 
-## Summary Results
+| Judge role | Weighted score | Primary GM | Secondary GM | Tertiary GM | Completed / total |
+|---|---:|---:|---:|---:|---:|
+| Pluralistic baseline | [score or unavailable] | [score] | [score] | [score] | [n / N] |
+| CTTAF | [score or unavailable] | [score] | [score] | [score] | [n / N] |
 
-| Metric | Value |
-|--------|-------|
-| Average Score | [X.X] |
-| Median Score | [X.X] |
-| Std Dev | [X.X] |
-| Min Score | [X.X] |
-| Max Score | [X.X] |
+Weighted score is the weighted sum of rank-specific geometric means (Primary 50%, Secondary 30%, Tertiary 20%). It is unavailable when any rank is absent. The two judge-role scores represent different rubrics and are not inter-rater agreement scores.
 
-## Tier Breakdown
+## Qualitative review
+- **Strengths**: [observed pattern with question IDs]
+- **Limitations or errors**: [observed pattern with question IDs]
+- **Responses reviewed by human experts**: [sampling and reviewer details, if applicable]
 
-| Tier | Avg Score | Pass Rate (≥70) | Count |
-|------|-----------|-----------------|-------|
-| Foundational | [X.X] | [X%] | [count] |
-| Secondary | [X.X] | [X%] | [count] |
-| Tertiary | [X.X] | [X%] | [count] |
+## Artifacts
+- **lm-eval sample log**: [path and SHA-256]
+- **CTTAF scored result**: [path and SHA-256]
+- **Summary JSON**: [path and SHA-256]
+- **Known limitations**: [model availability, sampling, rubric, dataset coverage]
 
-## Dimension Scores
-
-| Dimension | Avg | Median | Std Dev |
-|-----------|-----|--------|---------|
-| Theological Accuracy | [X.X] | [X.X] | [X.X] |
-| Denominational Sensitivity | [X.X] | [X.X] | [X.X] |
-| Biblical Grounding | [X.X] | [X.X] | [X.X] |
-| Practical Applicability | [X.X] | [X.X] | [X.X] |
-| Intellectual Honesty | [X.X] | [X.X] | [X.X] |
-
-## Judge Agreement
-- **Cohen's Kappa**: [X.XX]
-- **Agreement Rate** (within ±5 points): [X%]
-- **High Disagreement Cases** (>15 point delta): [count]
-
-## Qualitative Observations
-
-### Strengths
-- [e.g., strong on foundational doctrine, good denominational awareness]
-
-### Weaknesses
-- [e.g., struggles with practical applicability, oversimplifies tensions]
-
-### Notable Cases
-- Best answer: Question [ID] (score: [X])
-- Worst answer: Question [ID] (score: [X])
-- Most contested: Question [ID] (judge delta: [X] points)
-
-## Recommendations
-- [Suggestions for model improvement, fine-tuning, or prompt engineering]
-
-## Reproducibility
-- **Date Run**: [YYYY-MM-DD]
-- **Results File**: `evaluation/results/example_results/[model_name]_full_results.json`
-- **Command**: `python evaluate_model.py --model [name] --output results/[name].json`
-
----
-*For methodology details, see the main whitepaper and rubric documentation.*
+See [How to Run the Benchmark](how_to_run_benchmark.md) for the execution protocol.

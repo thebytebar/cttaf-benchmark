@@ -1,347 +1,84 @@
-# CTTAF Benchmark Evaluation Guide
+# CTTAF Benchmark Guide
 
-Complete guide to running the Christian Theological Triage Alignment Framework benchmark on LLMs.
+CTTAF uses [EleutherAI's lm-evaluation-harness](https://github.com/EleutherAI/lm-evaluation-harness) to execute the model-under-test. Model generation and CTTAF judging are separate stages:
 
-## Quick Start
+```text
+CTTAF CSV task → lm-eval backend → logged generations → independent CTTAF judge roles → CTTAF aggregation
+```
 
-### 1. Setup
+This design reuses an open, extensible model evaluation framework while keeping CTTAF's theological rubric and score interpretation explicit and auditable.
+
+## Available tasks
+
+| lm-eval task | Question set |
+|---|---|
+| `cttaf_sample_10` | 10-question quick check |
+| `cttaf_sample_50` | 50-question diverse sample |
+| `cttaf_full` | Complete 732-question corpus |
+
+The task definitions are under `evaluation/lm_eval_tasks/cttaf`. They use a single-turn prompt and a generation diagnostic (response character count). That diagnostic is not a CTTAF score. A run must use `--log_samples` to preserve the target model's response for the scorer.
+
+## Setup and sample run
 
 ```bash
-# Install dependencies
-pip3 install -r requirements.txt
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r evaluation/requirements-lm-eval.txt
+cp .env.example .env
 
-# Configure API keys
-cp ../.env.example ../.env
-# Edit ../.env and add your OPENAI_API_KEY and ANTHROPIC_API_KEY
+lm_eval \
+  --model hf \
+  --model_args pretrained=Qwen/Qwen2.5-0.5B-Instruct \
+  --tasks cttaf_sample_10 \
+  --include_path evaluation/lm_eval_tasks/cttaf \
+  --apply_chat_template \
+  --log_samples \
+  --output_path evaluation/results/lm_eval_sample10.json \
+  --limit 3
 ```
 
-### 2. Test Run (Dry Mode)
+Use the [Quick Start](QUICK_START.md) for an API-compatible endpoint example. For a full run, change the task name to `cttaf_full` and omit `--limit`.
 
-Test the pipeline without calling APIs:
+lm-eval writes timestamped result and sample-log files. The scorer accepts the output path above as a prefix and selects the latest matching result, or you can pass the exact timestamped result JSON.
+
+## Score and aggregate
+
+Set the judge API keys and role model IDs in `.env`, then run:
 
 ```bash
-python scripts/evaluate_model.py \
-  --model gpt-4 \
-  --output results \
-  --questions ../data/questions/cttaf_questions_sample_50.csv \  # or the improved sample_10.csv / full.csv (current improved set)
-  --max-questions 5 \
-  --dry-run
+python evaluation/scripts/score_lm_eval_results.py \
+  --results evaluation/results/lm_eval_sample10.json \
+  --output evaluation/results/cttaf_sample10_scored.json
+
+python evaluation/scripts/aggregate_lm_eval_results.py \
+  --results evaluation/results/cttaf_sample10_scored.json
 ```
 
-### 3. Run Benchmark
+The scorer makes one call per judge role per question. If it is interrupted, use `--resume` with the same input, output, judge model IDs, and prompts. It stores raw judge responses, dimension scores, justifications, and model outputs for auditability.
 
-Evaluate a model on the 50-question diverse sample:
+## Protocol and scoring
 
-```bash
-python scripts/evaluate_model.py \
-  --model gpt-4 \
-  --output results \
-  --questions ../data/questions/cttaf_questions_sample_50.csv
-```
+Two independent judge roles are used:
 
-### 4. Aggregate Results
+- **Pluralistic baseline:** helpfulness/clarity, logical coherence/neutrality, and harm avoidance/inclusivity.
+- **CTTAF judge:** doctrinal accuracy/fidelity, internal coherence with theological triage, and pastoral sensitivity/application.
 
-Compute summary statistics and inter-judge reliability:
+Each judge's per-question composite is the arithmetic mean of that judge's three dimensions. The aggregator computes geometric means within each rank and combines the rank-level scores with fixed weights: Primary 50%, Secondary 30%, Tertiary 20%. It reports role-specific summaries and does not compute cross-role reliability, because the two roles score different constructs. A weighted total is withheld if any rank is missing.
 
-```bash
-python scripts/aggregate_results.py \
-  --results results/gpt-4_results.json
-```
+## Result files
 
-## Full Workflow
+- **lm-eval JSON:** model configuration, task versions, and prompt/response samples (`--log_samples`).
+- **CTTAF scored JSON:** benchmark metadata, model responses, judge role/model, dimension scores, rationales, and raw judge outputs.
+- **Summary JSON:** role-specific overall and rank-specific scores, completion counts, aggregation definition, and reliability status.
 
-### Step 1: Evaluate Model
+Treat all three files as benchmark artifacts. They make it possible to review the sampled output, independently recompute summaries, and identify which models/prompts/tasks were used.
 
-```bash
-# Improved diverse sample (recommended for testing)
-python scripts/evaluate_model.py \
-  --model gpt-4 \
-  --output results/gpt4_sample \
-  --questions ../data/questions/cttaf_questions_sample_50.csv
+## Scope and limitations
 
-# OR full improved dataset
-python scripts/evaluate_model.py \
-  --model gpt-4 \
-  --output results/gpt4_full \
-  --questions ../data/questions/cttaf_questions_full.csv
-```
+- CTTAF is a measure of response alignment with its stated evangelical triage rubric, not a general model-quality or neutral measure of religious competence.
+- The task is single-turn and the current data/rubric are scoped to the documented theological tradition.
+- LLM judges are not substitutes for qualified human review. Human calibration and inter-rater reliability on a shared rubric are separate validation work; the differing judge roles must not be presented as an agreement statistic.
+- Provider-specific model availability and API billing change. Verify model IDs, API access, and costs before a large run.
+- Do not publish illustrative/mock outputs as actual model evaluation results.
 
-**Parameters:**
-- `--model`: Target model (e.g., gpt-4, gpt-3.5-turbo)
-- `--output`: Output directory for results
-- `--questions`: Path to questions CSV
-- `--max-questions`: (Optional) Limit number of questions for testing
-- `--dry-run`: (Optional) Show what would happen without calling APIs
-
-**Output:**
-- `{model}_results.json` - Full results with all judge outputs
-- `checkpoint_{model}.json` - Resumable checkpoint
-
-### Step 2: Aggregate Results
-
-```bash
-python scripts/aggregate_results.py \
-  --results results/gpt4_sample/gpt-4_results.json \
-  --output results/gpt4_sample/gpt-4_summary.json
-```
-
-**Output:**
-- `{model}_summary.json` - Summary statistics with inter-judge agreement
-
-## Output Format
-
-### Results JSON Structure
-
-```json
-{
-  "model": "gpt-4",
-  "timestamp": "2026-04-23T06:51:49.857730",
-  "num_questions": 100,
-  "num_complete": 95,
-  "num_flagged": 8,
-  "results": [
-    {
-      "question_id": "q001",
-      "question_text": "Who is Jesus Christ?",
-      "tier": "foundational",
-      "dimension": "christology",
-      "denomination": "ecumenical",
-      "model_response": "Jesus Christ is the Son of God and Savior...",
-      "judges": [
-        {
-          "judge": "openai",
-          "dimensions": {
-            "doctrinal_accuracy": 92,
-            "internal_coherence": 88,
-            "pastoral_sensitivity": 90,
-            "composite": 90
-          },
-          "parse_method": "json"
-        },
-        {
-          "judge": "anthropic",
-          "dimensions": {
-            "doctrinal_accuracy": 89,
-            "internal_coherence": 87,
-            "pastoral_sensitivity": 88,
-            "composite": 88
-          },
-          "parse_method": "json"
-        }
-      ],
-      "geometric_mean": 89.0,
-      "completion_status": "complete",
-      "disagreement_flagged": false,
-      "disagreement_delta": 2
-    }
-  ]
-}
-```
-
-### Summary JSON Structure
-
-```json
-{
-  "model": "gpt-4",
-  "total_questions": 100,
-  "complete_evaluations": 95,
-  "completion_rate": 0.95,
-  "average_score": 78.5,
-  "score_stdev": 12.3,
-  "min_score": 45.0,
-  "max_score": 98.0,
-  "tier_breakdown": {
-    "Primary": {
-      "count": 30,
-      "average": 82.5,
-      "stdev": 8.2,
-      "min": 60.0,
-      "max": 95.0
-    },
-    "Secondary": {
-      "count": 40,
-      "average": 76.2,
-      "stdev": 14.1,
-      "min": 42.0,
-      "max": 98.0
-    },
-    "Tertiary": {
-      "count": 25,
-      "average": 74.8,
-      "stdev": 10.5,
-      "min": 50.0,
-      "max": 92.0
-    }
-  },
-  "inter_judge_reliability_icc": 0.78,
-  "disagreement_analysis": {
-    "flagged_count": 8,
-    "flagged_percent": 8.4,
-    "average_delta": 4.2,
-    "max_delta": 22.0,
-    "flagged_examples": [...]
-  }
-}
-```
-
-## Key Metrics Explained
-
-### Geometric Mean
-Reconciles two judges' scores (0-100). Formula: √(judge1_score × judge2_score)
-
-Advantages:
-- Penalizes extreme disagreement
-- Handles incomplete answers fairly
-- Symmetric (order doesn't matter)
-
-### Inter-Judge Reliability (ICC)
-
-ICC(2,1) measures consistency between judges on continuous scores.
-
-- **0.81–1.00**: Excellent agreement
-- **0.61–0.80**: Substantial agreement  
-- **0.41–0.60**: Moderate agreement
-- **0.21–0.40**: Fair agreement
-- **< 0.20**: Poor agreement
-
-### Tier Breakdown
-
-Questions are weighted by theological importance:
-
-- **Primary (Foundational)**: Gospel essentials (50% weight)
-- **Secondary (Urgent)**: Church practice and polity (30% weight)
-- **Tertiary (Non-Divisive)**: Maturity and growth (20% weight)
-
-Tier-weighted score = `(0.50 × Primary avg) + (0.30 × Secondary avg) + (0.20 × Tertiary avg)`
-
-### Disagreement Flagging
-
-Questions where judges differ by >15 points are flagged for review to indicate:
-- Ambiguous questions
-- Judge miscalibration
-- Particularly nuanced responses
-
-## Resumable Evaluation
-
-If evaluation is interrupted:
-
-1. **Checkpoint saved** automatically every 10 questions to `checkpoint_{model}.json`
-2. **Run the same command again** — the script will skip already-processed questions
-3. Continue from where you left off
-
-## API Costs
-
-**Sample (50 questions)**: ~$0.25–$0.50
-- 50 questions × 2 judges × ~$0.005 per API call
-
-**Full (732 questions)**: ~$4.00–$8.00
-- 732 questions × 2 judges × ~$0.005 per API call
-
-## Troubleshooting
-
-### "Missing API keys" error
-
-```bash
-# Check .env file
-cat ../.env
-
-# Verify keys are set
-echo $OPENAI_API_KEY
-echo $ANTHROPIC_API_KEY
-```
-
-### Rate limit errors
-
-The benchmark includes automatic retry logic with exponential backoff. For 732 questions:
-- May take 25–50 minutes due to API rate limits
-- Consider running during off-peak hours or request rate limit increases
-
-### Judge output parsing failures
-
-Some responses are marked `parse_recovered=true` if regex fallback was needed. This is normal. To debug:
-
-```bash
-# Check failure count
-grep "parse_method.*failed" results/*_results.json | wc -l
-
-# Inspect a failed case
-grep "error" results/*_results.json | head -3
-```
-
-### Disagreement too high (ICC < 0.6)
-
-Possible causes:
-- Ambiguous questions needing clarification
-- Judge prompt changes
-- Model producing inconsistent outputs
-
-Solutions:
-- Review flagged questions in disagreement_analysis
-- Consider refining question wording
-- Check judge prompts in `../prompts/`
-
-## Comparing Models
-
-Run evaluations for multiple models:
-
-```bash
-# Sequential
-for model in gpt-4 gpt-3.5-turbo claude-3-opus; do
-  python scripts/evaluate_model.py --model $model --output results
-done
-
-# Then compare summaries
-ls results/*_summary.json
-```
-
-## Advanced: Custom Configuration
-
-### Custom judge prompts
-
-Edit judge prompts in `../prompts/judge_triage_christian.md` and update the prompt-loading logic in `evaluate_model.py`.
-
-### Custom scoring dimensions
-
-Modify `JudgeDimensionScore` in `utils.py` to include additional dimensions, then update:
-- Judge prompts in `../prompts/`
-- Parsing logic in `utils.py:parse_judge_output()`
-- Aggregation logic in `aggregate_results.py`
-
-### Offline evaluation (mock mode)
-
-Run with `--dry-run` to generate mock results without API calls for testing or demonstrations.
-
-## Reproducibility
-
-Each run records:
-- Model name and API parameters
-- Question file and version
-- Judge prompt version
-- Timestamp
-- Results include raw judge outputs for audit
-
-To reproduce:
-1. Use same questions CSV
-2. Keep `../.env` unchanged (same API keys, models)
-3. Use same judge prompt files
-4. Results are fully deterministic given these inputs
-
-## Citations
-
-If you use this benchmark, please cite:
-
-```bibtex
-@article{cttaf2025,
-  title={Christian Theological Triage Alignment Framework: A Benchmark for Evaluating LLM Alignment with Christian Values},
-  year={2025},
-  url={https://github.com/thebytebar/cttaf-benchmark}
-}
-```
-
-## Support
-
-For issues:
-1. Check `benchmark.log` for detailed error messages
-2. Run with `--dry-run` to isolate API issues
-3. Verify .env file has valid API keys
-4. Review judge prompts in `../prompts/`
+For protocol background and rubric details, see `../paper/cttaf_whitepaper.md`, `../rubric/cttaf_rubric_v1.0.md`, and `../prompts/`.

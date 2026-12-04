@@ -1,5 +1,8 @@
 """
-Main evaluation script for CTTAF benchmark.
+Legacy custom evaluation runner retained for backward compatibility.
+
+New evaluations should use the lm-evaluation-harness tasks under
+evaluation/lm_eval_tasks/cttaf, followed by score_lm_eval_results.py.
 
 Orchestrates:
 1. Loading theological questions

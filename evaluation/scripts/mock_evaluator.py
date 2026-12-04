@@ -1,10 +1,12 @@
 """
-Mock evaluator for CTTAF benchmark - runs completely locally and free.
+Mock evaluator for testing result handling with synthetic data.
 
 Supports:
-1. Synthetic data generation (realistic judge scores)
-2. Local open-source LLMs (Ollama, Hugging Face)
-3. Full pipeline testing without API costs
+1. Synthetic response and judge-score generation
+2. Full pipeline testing without API costs
+
+Mock results are not model evaluations and must not be used as evidence of
+model quality or theological alignment.
 """
 
 import argparse
