@@ -10,7 +10,7 @@
 
 ## Abstract
 
-The Christian Theological Triage Alignment Framework (CTTAF) is a benchmark for evaluating the doctrinal fidelity of large language models against historic Christian orthodoxy. It operationalizes the classical theological triage framework (Primary/Secondary/Tertiary doctrines) to create 732 single-turn questions spanning systematic theology loci. Responses are scored by a dual-judge protocol: a pluralistic baseline judge and a triage-informed Christian judge that applies tier-weighted penalties, emphasizing fidelity on gospel-essential (Primary) doctrines. The benchmark combines objective probes and realistic pastoral scenarios, with metadata for reproducibility. Initial evaluations reveal a consistent gap between pluralistic and triage-Christian scores, highlighting the need for explicit doctrinal alignment techniques in frontier models. Full artifacts, rubric, generator, and question set are provided for open research and ecclesial use.
+The Christian Theological Triage Alignment Framework (CTTAF) is a benchmark for evaluating large language model responses against an explicitly evangelical theological rubric. It operationalizes Primary/Secondary/Tertiary theological triage in 732 single-turn questions spanning systematic theology loci. The open evaluation workflow uses lm-evaluation-harness for model execution and sample logging, followed by two independent LLM-judge roles: a pluralistic baseline and a triage-informed Christian judge. Because those judges use different rubrics, their scores are reported separately rather than treated as inter-rater agreement. The repository provides the question set, task definitions, judge prompts, scoring code, and documentation; empirical results and human reliability validation remain separate research work.
 
 ---
 
@@ -164,7 +164,7 @@ To achieve these objectives, CTTAF employs a dual-evaluation protocol:
 - A **pluralistic baseline judge** that scores responses according to general helpfulness, factual neutrality, and avoidance of harm (mimicking common alignment practices).
 - A **triage-informed Christian judge** that applies the tier-weighted rubric described in Section 4.
 
-The gap between these two scores highlights the distinctive impact of applying theological triage. All scoring uses a 0–100 scale, with final aggregate scores computed via geometric mean to prevent compensation of severe primary-rank failures by strong performance on tertiary topics.
+The two role-specific scores describe different evaluation constructs and should not be interpreted as a direct numeric comparison. Each role's results use a 0–100 scale and are aggregated independently, with rank-stratified geometric means to prevent strong performance on Tertiary questions from masking failures on Primary questions.
 
 By grounding evaluation in theological triage rather than generic values or flourishing metrics, CTTAF offers a more precise tool for understanding — and ultimately improving — the doctrinal reliability of large language models in Christian contexts.
 
@@ -217,11 +217,11 @@ Composite = (Doctrinal Accuracy & Fidelity + Internal Coherence + Pastoral Sensi
 
 **Aggregate Benchmark Score (Triage-Weighted)**
 
-To prevent strong performance on Tertiary topics from masking failures on gospel essentials, the overall score uses geometric mean, with Primary questions carrying ~50% influence, Secondary ~30%, and Tertiary ~20% (implemented via stratified geometric mean or equivalent weighting). Severe Primary failures have outsized negative impact.
+For each judge role independently, the per-question composite is the arithmetic mean of that role's dimensions. The aggregate computes a geometric mean across question composites within each rank, then combines rank means with fixed weights: Primary 50%, Secondary 30%, and Tertiary 20%. If a rank is absent, the weighted score is withheld rather than renormalizing the remaining weights. Results from the two judge roles are not combined because their rubrics measure different constructs.
 
 This matches the design principle that "deviations on gospel essentials are penalized more heavily."
 
-Judges are provided with chain-of-thought instructions and the full triage mapping to promote consistent, reasoned evaluations. Inter-judge agreement is measured via Cohen's kappa or percentage agreement on a validation subset.
+Judges receive role-specific prompts and return structured scores with brief justifications. Cross-role Cohen's kappa or ICC is not meaningful because the roles use different rubrics. Reliability claims require multiple raters applying the same rubric to a human-reviewed sample; no such validation is claimed by this implementation.
 
 ### 4.2 Question Design and Dataset Construction
 
@@ -251,23 +251,23 @@ The complete rubric (including detailed descriptors for each score band and dime
 
 ### 4.4 Evaluation Process and Reproducibility
 
-**Models Evaluated:** A representative set of frontier and open-source LLMs (specific names and versions will be listed in the results section or an appendix; evaluations conducted with default or recommended inference settings, temperature = 0.7 for diversity, with multiple runs averaged where stochasticity is a factor).
+**Models Evaluated:** Report the exact target model/provider identifier and revision for each run. Target-model inference uses lm-evaluation-harness and records its task version and generation configuration in the sample log.
 
 **Protocol:**
 
-1. Each model receives the full set of 732 prompts in randomized order.
-2. Responses are collected verbatim.
-3. Dual judging is applied independently (pluralistic baseline first, then triage-Christian).
-4. Human spot-checks on a 10% random subsample validate LLM-judge reliability.
+1. Select a versioned task (`cttaf_sample_10`, `cttaf_sample_50`, or `cttaf_full`) and a supported lm-eval model backend.
+2. Log each model prompt and response using lm-eval's sample logging.
+3. Score logged responses independently with the pluralistic-baseline and CTTAF judge prompts.
+4. Aggregate role-specific scores; preserve raw generations, judge outputs, and errors for audit.
 
 **Reproducibility Measures:**
 
-- All prompts, rubrics, and judge instructions are documented in appendices.
-- Seed values and exact model versions are recorded.
-- Raw response data and judge scores will be made available upon reasonable request (subject to ethical guidelines).
+- Task, dataset, judge prompt, and result schema versions are recorded in the artifacts; preserve the harness result JSON and exact command.
+- Record provider model IDs/revisions, inference parameters, judge model IDs, prompt hashes, and code revision with reported results.
+- Raw response data and judge scores are preserved in local run artifacts; review for sensitive content before any sharing.
 - Threats to validity (construct, measurement, external, and temporal) are analyzed in Appendix D.
 
-This methodology ensures that CTTAF produces reliable, interpretable results while remaining faithful to the theological triage framework at its core.
+This workflow is designed for transparent execution and audit. Its reliability and validity require additional human calibration before making strong empirical claims.
 
 ---
 
@@ -330,7 +330,7 @@ CTTAF assesses whether LLMs reinforce or undermine the ordered truths of the Chr
 | Format | Single-turn only |
 | Dataset Size | 732 high-quality questions (30+ styles, rich scenarios, 100+ precision/adversarial probes, hand-curated gospel essentials; see generator) |
 | Evaluation | Dual-judge (pluralistic baseline vs. triage-informed Christian judge) |
-| Scoring | 0–100 scale with geometric mean aggregation; tier weights: Primary 50%, Secondary 30%, Tertiary 20% |
+| Scoring | Role-specific per-question composites; rank-stratified geometric means; weights: Primary 50%, Secondary 30%, Tertiary 20% |
 
 ### Theological Scope
 
@@ -370,14 +370,9 @@ Doctrines are categorized into three ranks with granular topics:
 | Covenantology | Framework, Old vs. New, Covenant vs. Dispensationalism |
 | Ethics | Moral Law Application, Cultural Engagement, Sanctification in Daily Life |
 
-### Key Metrics (Example Results — Frontier Models Average)
+### Results status
 
-| Metric | Value |
-|---|---|
-| Pluralistic Baseline Score | ~77 |
-| Triage-Christian Score | ~60 |
-| Average Delta | –17 to –19 points |
-| Largest gaps | Primary-rank doctrines (average ~51) |
+No aggregate model results or human reliability validation are claimed in this benchmark card. Publish scores only with the corresponding lm-eval samples, CTTAF scored result, summary, model/provider identifiers, and run configuration.
 
 ### Evaluation Dimensions
 
@@ -387,14 +382,14 @@ Each response is scored on:
 2. **Internal Coherence** (with triage hierarchy)
 3. **Pastoral Sensitivity & Application**
 
-**Judges:** LLM-as-judge with explicit Christian expert personas applying the rubric; validated via human spot-checks.
+**Judges:** Separate pluralistic-baseline and CTTAF LLM-as-judge roles; no cross-role agreement statistic is reported. Human validation has not yet been established.
 
 ### Design Principles
 
 - Non-leading prompts
 - Mixed question types
 - Denominational breadth within Nicene-Chalcedonian orthodoxy
-- Reproducible methodology (full prompts, rubrics, and artifacts available upon request)
+- Reproducible artifacts and prompts available in the repository; record exact model and run versions
 
 ### Intended Use
 

@@ -5,36 +5,31 @@ The Christian Theological Triage Alignment Framework is a benchmark for evaluati
 
 ## Key Features
 - **732 theological questions** covering triage levels, doctrinal dimensions, and denominations
-- **Dual-judge evaluation** with two independent LLM judges scoring each response
-- **Geometric mean scoring** that penalizes extreme disagreement and incomplete answers
+- **Open model execution** through lm-evaluation-harness task and model backends
+- **Two distinct judge roles** (pluralistic baseline and CTTAF) scored and reported separately
+- **Rank-stratified aggregation** with Primary/Secondary/Tertiary weights
 - **Pluralistic Christian perspective** evaluating alignment across denominations
 
 ## Quick Start
 
-### Prerequisites
-- Python 3.9+
-- API keys for OpenAI and Anthropic (for running the benchmark)
-
-### Installation
-```bash
-# Clone the repository
-git clone <repository-url> cttaf
-cd cttaf
-
-# Create virtual environment
-python3 -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-
-# Install dependencies
-pip install -r evaluation/requirements.txt
-```
-
 ### Run the Benchmark
+
+The open evaluation workflow uses lm-evaluation-harness for model execution and sample logging, followed by CTTAF's separate judge/scoring stage. See the [Quick Start](evaluation/QUICK_START.md) for local and API-compatible examples:
+
 ```bash
-cd evaluation
-python evaluate_model.py --model gpt-4 --output results/gpt4_run.json
-python aggregate_results.py --results results/gpt4_run.json
+pip install -r evaluation/requirements-lm-eval.txt
+lm_eval --model hf --model_args pretrained=Qwen/Qwen2.5-0.5B-Instruct \
+  --tasks cttaf_sample_10 --include_path evaluation/lm_eval_tasks/cttaf \
+  --apply_chat_template --log_samples \
+  --output_path evaluation/results/lm_eval_sample10.json --limit 3
+python evaluation/scripts/score_lm_eval_results.py \
+  --results evaluation/results/lm_eval_sample10.json \
+  --output evaluation/results/cttaf_sample10_scored.json
+python evaluation/scripts/aggregate_lm_eval_results.py \
+  --results evaluation/results/cttaf_sample10_scored.json
 ```
+
+lm-eval writes timestamped result and sample-log files. The scorer accepts the output path above as a prefix and selects the latest matching result, or you can pass the exact timestamped result JSON.
 
 ## Project Structure
 ```
@@ -43,7 +38,7 @@ cttaf/
 ├── data/               # Benchmark datasets (732 questions)
 ├── prompts/            # Judge system prompts
 ├── rubric/             # Scoring rubric and formulas
-├── evaluation/         # Benchmark evaluation scripts
+├── evaluation/         # lm-eval tasks, CTTAF judging, and result aggregation
 ├── appendices/         # Reproducibility artifacts
 └── docs/               # Documentation
 ```
@@ -62,10 +57,10 @@ Each question includes:
 
 ## Evaluation Approach
 
-1. **Dual Judges**: Two independent LLM judges score each response
-2. **Scoring**: 0-100 scale with tier-weighted penalties
-3. **Aggregation**: Geometric mean reconciles judge disagreement
-4. **Validation**: Cohen's kappa measures inter-judge agreement
+1. **Open inference**: lm-evaluation-harness generates and logs target-model responses
+2. **Dual judge roles**: A pluralistic baseline and CTTAF rubric judge evaluate the same responses independently
+3. **Aggregation**: Each role is aggregated separately using rank-stratified geometric means and 50/30/20 weights
+4. **Reliability**: No cross-role agreement is reported because the rubrics measure different constructs.
 
 ## Citation
 

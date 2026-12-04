@@ -1,5 +1,7 @@
 """
-Aggregation script for CTTAF benchmark results.
+Legacy aggregation for results from evaluate_model.py.
+
+New lm-evaluation-harness runs should use aggregate_lm_eval_results.py.
 
 Computes:
 1. Tier-based score aggregation  
